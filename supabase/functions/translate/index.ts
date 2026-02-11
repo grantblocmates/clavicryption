@@ -262,7 +262,7 @@ Deno.serve(async (req: Request) => {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify({
-        model: "claude-sonnet-4-20250514",
+        model: "claude-sonnet-4-5-20250929",
         max_tokens: 500,
         system: systemPrompt,
         messages: [{ role: "user", content: text }],
@@ -273,7 +273,7 @@ Deno.serve(async (req: Request) => {
       const errText = await claudeResponse.text();
       console.error("Claude API error:", errText);
       return new Response(
-        JSON.stringify({ error: "Translation engine failed. COPE." }),
+        JSON.stringify({ error: `Translation engine failed. COPE. (${claudeResponse.status})` }),
         { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
