@@ -419,10 +419,16 @@ body::after {
   font-style: italic;
 }
 
-.copy-btn {
+.output-actions {
   position: absolute;
   top: 0.6rem;
   right: 0.6rem;
+  display: flex;
+  gap: 0.35rem;
+}
+
+.copy-btn,
+.share-btn {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -435,7 +441,8 @@ body::after {
   letter-spacing: 0.05em;
 }
 
-.copy-btn:hover {
+.copy-btn:hover,
+.share-btn:hover {
   border-color: var(--accent);
   color: var(--text);
 }
@@ -443,6 +450,18 @@ body::after {
 .copy-btn.copied {
   border-color: var(--green);
   color: var(--green);
+}
+
+.share-btn {
+  background: var(--accent-dim);
+  border-color: rgba(255, 0, 64, 0.3);
+  color: var(--accent);
+}
+
+.share-btn:hover {
+  background: rgba(255, 0, 64, 0.25);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 /* ========== REMAINING COUNT ========== */
@@ -471,6 +490,139 @@ body::after {
   font-size: 0.8rem;
   color: var(--accent);
   line-height: 1.4;
+}
+
+/* ========== UNLOCK SECTION ========== */
+.unlock-section {
+  margin-bottom: 1.5rem;
+  border: 1px solid rgba(255, 0, 64, 0.25);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(255, 0, 64, 0.06) 0%, var(--surface) 100%);
+  padding: 1rem;
+}
+
+.unlock-header {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  text-align: center;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.unlock-icon {
+  font-size: 0.9rem;
+}
+
+.unlock-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.unlock-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.65rem 0.85rem;
+  transition: border-color 0.2s;
+}
+
+.unlock-card:hover:not(.claimed) {
+  border-color: rgba(255, 0, 64, 0.3);
+}
+
+.unlock-card.claimed {
+  opacity: 0.5;
+}
+
+.unlock-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.unlock-card-title {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.unlock-card-bonus {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--green);
+  background: rgba(0, 255, 136, 0.1);
+  border: 1px solid rgba(0, 255, 136, 0.25);
+  border-radius: 3px;
+  padding: 0.1rem 0.35rem;
+  letter-spacing: 0.03em;
+}
+
+.unlock-action-btn {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.35rem 0.7rem;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+
+.unlock-action-btn:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+
+.unlock-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.unlock-confirm-btn {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.35rem 0.7rem;
+  border-radius: 4px;
+  border: 1px solid var(--green);
+  background: rgba(0, 255, 136, 0.1);
+  color: var(--green);
+  cursor: pointer;
+  transition: all 0.15s;
+  animation: confirm-pulse 1.5s ease-in-out infinite;
+  white-space: nowrap;
+}
+
+.unlock-confirm-btn:hover {
+  background: rgba(0, 255, 136, 0.25);
+}
+
+@keyframes confirm-pulse {
+  0%, 100% { box-shadow: 0 0 4px rgba(0, 255, 136, 0.2); }
+  50% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.4); }
+}
+
+.unlock-claimed {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
 }
 
 /* ========== FOOTER ========== */

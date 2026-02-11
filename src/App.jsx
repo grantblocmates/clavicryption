@@ -66,11 +66,37 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [remaining, setRemaining] = useState(null)
+  const [limit, setLimit] = useState(15)
+  const [boosts, setBoosts] = useState([])
   const [copied, setCopied] = useState(false)
   const [showExamples, setShowExamples] = useState(true)
+  const [boostPending, setBoostPending] = useState({})
+  const [boostTimers, setBoostTimers] = useState({})
   const textareaRef = useRef(null)
 
   const examples = mode === 'encode' ? ENCODE_EXAMPLES : DECODE_EXAMPLES
+
+  // Fetch status on page load
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const res = await fetch(`${API_URL}/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        })
+        if (res.ok) {
+          const data = await res.json()
+          setRemaining(data.remaining)
+          setLimit(data.limit)
+          setBoosts(data.boosts || [])
+        }
+      } catch {
+        // Silent fail on status check
+      }
+    }
+    fetchStatus()
+  }, [])
 
   const handleModeSwitch = useCallback((newMode) => {
     if (newMode === mode) return
@@ -100,16 +126,16 @@ function App() {
 
       if (!res.ok) {
         setError(data.error || 'Translation failed. COPE.')
-        if (data.remaining !== undefined) {
-          setRemaining(data.remaining)
-        }
+        if (data.remaining !== undefined) setRemaining(data.remaining)
+        if (data.limit !== undefined) setLimit(data.limit)
+        if (data.boosts) setBoosts(data.boosts)
         return
       }
 
       setOutput(data.translation)
-      if (data.remaining !== undefined) {
-        setRemaining(data.remaining)
-      }
+      if (data.remaining !== undefined) setRemaining(data.remaining)
+      if (data.limit !== undefined) setLimit(data.limit)
+      if (data.boosts) setBoosts(data.boosts)
     } catch {
       setError('Network error. You have been DISCONNECTION-MOGGED.')
     } finally {
@@ -127,6 +153,23 @@ function App() {
       // Clipboard API may not be available
     }
   }, [output])
+
+  const getShareText = useCallback(() => {
+    if (mode === 'encode') {
+      const snippet = output.length > 100 ? output.slice(0, 100) + '...' : output
+      return `🔓 CLAVICRYPTED:\n\n"${snippet}"\n\nTranslate yours 👇\njestermaxxing.xyz`
+    } else {
+      const inputSnippet = input.length > 100 ? input.slice(0, 100) + '...' : input
+      const outputSnippet = output.length > 100 ? output.slice(0, 100) + '...' : output
+      return `🔑 DECRYPTED:\n\n"${inputSnippet}" means:\n\n"${outputSnippet}"\n\njestermaxxing.xyz`
+    }
+  }, [mode, input, output])
+
+  const handleShare = useCallback(() => {
+    const text = getShareText()
+    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`
+    window.open(url, '_blank')
+  }, [getShareText])
 
   const handleExampleClick = useCallback((text) => {
     setInput(text)
@@ -150,6 +193,43 @@ function App() {
     }
   }, [handleTranslate])
 
+  const handleBoostOpen = useCallback((boostType, url) => {
+    window.open(url, '_blank')
+    setBoostTimers(prev => ({ ...prev, [boostType]: true }))
+    setTimeout(() => {
+      setBoostPending(prev => ({ ...prev, [boostType]: true }))
+      setBoostTimers(prev => ({ ...prev, [boostType]: false }))
+    }, 3000)
+  }, [])
+
+  const handleBoostConfirm = useCallback(async (boostType) => {
+    try {
+      const res = await fetch(`${API_URL}/boost`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ boost_type: boostType }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setLimit(data.limit)
+        setBoosts(data.boosts || [])
+        setRemaining(prev => prev !== null ? prev + (data.bonus || 0) : null)
+        setBoostPending(prev => ({ ...prev, [boostType]: false }))
+      } else {
+        setError(data.error || 'Boost failed. COPE.')
+      }
+    } catch {
+      setError('Network error claiming boost.')
+    }
+  }, [])
+
+  const handleShareBoost = useCallback(() => {
+    handleShare()
+    handleBoostConfirm('twitter_share')
+  }, [handleShare, handleBoostConfirm])
+
+  const isBoostClaimed = (type) => boosts.includes(type)
+  const showUnlockSection = remaining !== null && remaining <= 3
   const charWarning = input.length > MAX_CHARS * 0.9
 
   return (
@@ -253,12 +333,20 @@ function App() {
             {output ? (
               <>
                 <div className="output-text">{output}</div>
-                <button
-                  className={`copy-btn ${copied ? 'copied' : ''}`}
-                  onClick={handleCopy}
-                >
-                  {copied ? 'COPIED' : 'COPY'}
-                </button>
+                <div className="output-actions">
+                  <button
+                    className={`copy-btn ${copied ? 'copied' : ''}`}
+                    onClick={handleCopy}
+                  >
+                    {copied ? 'COPIED' : 'COPY'}
+                  </button>
+                  <button
+                    className="share-btn"
+                    onClick={handleShare}
+                  >
+                    SHARE
+                  </button>
+                </div>
               </>
             ) : (
               <div className="output-text placeholder">
@@ -273,7 +361,90 @@ function App() {
         {/* Remaining */}
         {remaining !== null && (
           <div className="remaining">
-            Translations remaining: <span>{remaining}</span>/15
+            Translations remaining: <span>{remaining}</span>/{limit}
+          </div>
+        )}
+
+        {/* Unlock More Section */}
+        {showUnlockSection && (
+          <div className="unlock-section">
+            <div className="unlock-header">
+              <span className="unlock-icon">&#9889;</span>
+              UNLOCK MORE TRANSLATIONS
+            </div>
+            <div className="unlock-cards">
+              {/* Card 1: Follow @Blocmates */}
+              <div className={`unlock-card ${isBoostClaimed('twitter_follow') ? 'claimed' : ''}`}>
+                <div className="unlock-card-header">
+                  <span className="unlock-card-title">Follow @Blocmates</span>
+                  <span className="unlock-card-bonus">+5</span>
+                </div>
+                {isBoostClaimed('twitter_follow') ? (
+                  <div className="unlock-claimed">&#10003; Claimed</div>
+                ) : boostPending.twitter_follow ? (
+                  <button
+                    className="unlock-confirm-btn"
+                    onClick={() => handleBoostConfirm('twitter_follow')}
+                  >
+                    I FOLLOWED
+                  </button>
+                ) : (
+                  <button
+                    className="unlock-action-btn"
+                    onClick={() => handleBoostOpen('twitter_follow', 'https://x.com/blocmates')}
+                    disabled={boostTimers.twitter_follow}
+                  >
+                    {boostTimers.twitter_follow ? 'OPENING...' : 'FOLLOW'}
+                  </button>
+                )}
+              </div>
+
+              {/* Card 2: Subscribe to Big Machines */}
+              <div className={`unlock-card ${isBoostClaimed('newsletter_subscribe') ? 'claimed' : ''}`}>
+                <div className="unlock-card-header">
+                  <span className="unlock-card-title">Subscribe to Big Machines</span>
+                  <span className="unlock-card-bonus">+5</span>
+                </div>
+                {isBoostClaimed('newsletter_subscribe') ? (
+                  <div className="unlock-claimed">&#10003; Claimed</div>
+                ) : boostPending.newsletter_subscribe ? (
+                  <button
+                    className="unlock-confirm-btn"
+                    onClick={() => handleBoostConfirm('newsletter_subscribe')}
+                  >
+                    I SUBSCRIBED
+                  </button>
+                ) : (
+                  <button
+                    className="unlock-action-btn"
+                    onClick={() => handleBoostOpen('newsletter_subscribe', 'https://bigmachines.beehiiv.com/subscribe')}
+                    disabled={boostTimers.newsletter_subscribe}
+                  >
+                    {boostTimers.newsletter_subscribe ? 'OPENING...' : 'SUBSCRIBE'}
+                  </button>
+                )}
+              </div>
+
+              {/* Card 3: Share a translation (only after successful output) */}
+              {output && (
+                <div className={`unlock-card ${isBoostClaimed('twitter_share') ? 'claimed' : ''}`}>
+                  <div className="unlock-card-header">
+                    <span className="unlock-card-title">Share a Translation</span>
+                    <span className="unlock-card-bonus">+3</span>
+                  </div>
+                  {isBoostClaimed('twitter_share') ? (
+                    <div className="unlock-claimed">&#10003; Claimed</div>
+                  ) : (
+                    <button
+                      className="unlock-action-btn"
+                      onClick={handleShareBoost}
+                    >
+                      SHARE ON X
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
