@@ -70,6 +70,7 @@ function App() {
   const [boosts, setBoosts] = useState([])
   const [copied, setCopied] = useState(false)
   const [showExamples, setShowExamples] = useState(true)
+  const [sessionTranslations, setSessionTranslations] = useState(0)
   const [boostPending, setBoostPending] = useState({})
   const [boostTimers, setBoostTimers] = useState({})
   const textareaRef = useRef(null)
@@ -133,6 +134,7 @@ function App() {
       }
 
       setOutput(data.translation)
+      setSessionTranslations(prev => prev + 1)
       if (data.remaining !== undefined) setRemaining(data.remaining)
       if (data.limit !== undefined) setLimit(data.limit)
       if (data.boosts) setBoosts(data.boosts)
@@ -229,7 +231,7 @@ function App() {
   }, [handleShare, handleBoostConfirm])
 
   const isBoostClaimed = (type) => boosts.includes(type)
-  const showUnlockSection = remaining !== null && remaining <= 3
+  const showUnlockSection = sessionTranslations >= 1 && remaining !== null && remaining === 0
   const charWarning = input.length > MAX_CHARS * 0.9
 
   return (
