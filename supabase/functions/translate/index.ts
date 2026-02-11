@@ -5,11 +5,20 @@ const DAILY_LIMIT = 15;
 const BURST_LIMIT = 3;
 const MAX_INPUT_LENGTH = 500;
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = [
+  "https://jestermaxxing.xyz",
+  "https://www.jestermaxxing.xyz",
+];
+
+function getCorsHeaders(req: Request) {
+  const origin = req.headers.get("origin") || "";
+  const allowedOrigin = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0];
+  return {
+    "Access-Control-Allow-Origin": allowedOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
 
 const GLOSSARY = `
 COMPLETE CLAVICRYPTION GLOSSARY:
@@ -167,8 +176,10 @@ RULES:
 - Output ONLY the plain English translation, nothing else. No meta commentary.`;
 
 Deno.serve(async (req: Request) => {
+  const CORS = getCorsHeaders(req);
+
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+    return new Response("ok", { headers: CORS });
   }
 
   try {
@@ -177,21 +188,21 @@ Deno.serve(async (req: Request) => {
     if (!text || !mode || !["encode", "decode"].includes(mode)) {
       return new Response(
         JSON.stringify({ error: "Invalid request. Need 'text' and 'mode' (encode/decode)." }),
-        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        { status: 400, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
     if (typeof text !== "string" || text.trim().length === 0) {
       return new Response(
         JSON.stringify({ error: "Text must be a non-empty string." }),
-        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        { status: 400, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
     if (text.length > MAX_INPUT_LENGTH) {
       return new Response(
         JSON.stringify({ error: "Text too long. Keep it under 500 characters." }),
-        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        { status: 400, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
@@ -218,7 +229,7 @@ Deno.serve(async (req: Request) => {
     if ((burstCount ?? 0) >= BURST_LIMIT) {
       return new Response(
         JSON.stringify({ error: "Slow down. You're BURST-LIMIT-MOGGED. Wait a minute." }),
-        { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        { status: 429, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
@@ -240,7 +251,7 @@ Deno.serve(async (req: Request) => {
           error: "Daily limit reached. You've been RATE-LIMIT-MOGGED. Come back in 24hrs.",
           remaining: 0,
         }),
-        { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        { status: 429, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
@@ -248,7 +259,7 @@ Deno.serve(async (req: Request) => {
     if (!anthropicKey) {
       return new Response(
         JSON.stringify({ error: "API key not configured" }),
-        { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        { status: 500, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
@@ -272,16 +283,9 @@ Deno.serve(async (req: Request) => {
     if (!claudeResponse.ok) {
       const errText = await claudeResponse.text();
       console.error("Claude API error:", claudeResponse.status, errText);
-      let detail = "";
-      try {
-        const errJson = JSON.parse(errText);
-        detail = errJson.error?.message || errText;
-      } catch {
-        detail = errText;
-      }
       return new Response(
-        JSON.stringify({ error: `Translation engine failed. COPE. (${claudeResponse.status}: ${detail})` }),
-        { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+        JSON.stringify({ error: "Translation engine failed. COPE." }),
+        { status: 500, headers: { ...CORS, "Content-Type": "application/json" } }
       );
     }
 
@@ -294,13 +298,13 @@ Deno.serve(async (req: Request) => {
 
     return new Response(
       JSON.stringify({ translation, remaining, mode }),
-      { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      { headers: { ...CORS, "Content-Type": "application/json" } }
     );
   } catch (err) {
     console.error("Error:", err);
     return new Response(
       JSON.stringify({ error: "Something went wrong. You've been ERROR-MOGGED." }),
-      { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
+      { status: 500, headers: { ...CORS, "Content-Type": "application/json" } }
     );
   }
 });
