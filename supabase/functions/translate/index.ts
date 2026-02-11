@@ -2,13 +2,12 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const DAILY_LIMIT = 15;
-const BURST_LIMIT = 3; // max requests per minute per user
+const BURST_LIMIT = 3;
 const MAX_INPUT_LENGTH = 500;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -65,7 +64,6 @@ Nuked cortisol = eliminated stress completely
 Stabilized aura = maintained composure and vibe
 PSL bleed = losing attractiveness points
 Bonesmashing = hitting face with objects to reshape bones
-Jelqing = manual enlargement exercises
 Clocked = recognized/noticed immediately
 Fratfraud = fake frat boy persona
 
@@ -113,7 +111,6 @@ Lookism = discrimination based on looks
 20/80 Rule = 80% of women chase top 20% of men
 Halo effect = attractive people get unfair advantages
 Lifefuel = something uplifting
-Suifuel = something depressing
 Cope = coping mechanism or self-delusion
 Aura = overall vibe/presence/energy
 Frame = also means social dominance/composure ("holding frame")
@@ -177,58 +174,40 @@ Deno.serve(async (req: Request) => {
   try {
     const { text, mode } = await req.json();
 
-    // Validate input
     if (!text || !mode || !["encode", "decode"].includes(mode)) {
       return new Response(
-        JSON.stringify({
-          error: "Invalid request. Need 'text' and 'mode' (encode/decode).",
-        }),
-        {
-          status: 400,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        JSON.stringify({ error: "Invalid request. Need 'text' and 'mode' (encode/decode)." }),
+        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
     if (typeof text !== "string" || text.trim().length === 0) {
       return new Response(
         JSON.stringify({ error: "Text must be a non-empty string." }),
-        {
-          status: 400,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
     if (text.length > MAX_INPUT_LENGTH) {
       return new Response(
-        JSON.stringify({
-          error: `Text too long. Keep it under ${MAX_INPUT_LENGTH} characters.`,
-        }),
-        {
-          status: 400,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        JSON.stringify({ error: "Text too long. Keep it under 500 characters." }),
+        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
-    // Hash IP for privacy-preserving rate limiting
     const forwarded = req.headers.get("x-forwarded-for");
     const ip = forwarded ? forwarded.split(",")[0].trim() : "unknown";
     const encoder = new TextEncoder();
     const data = encoder.encode(ip + "_clavicryption_salt_v2");
     const hashBuffer = await crypto.subtle.digest("SHA-256", data);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const userHash = hashArray
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+    const userHash = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 
-    // Connect to Supabase
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // BURST RATE LIMIT: max 3 requests per minute
+    // BURST RATE LIMIT: max 3 per minute
     const oneMinuteAgo = new Date(Date.now() - 60 * 1000).toISOString();
     const { count: burstCount } = await supabase
       .from("usage_log")
@@ -238,123 +217,83 @@ Deno.serve(async (req: Request) => {
 
     if ((burstCount ?? 0) >= BURST_LIMIT) {
       return new Response(
-        JSON.stringify({
-          error: "Slow down. You're BURST-LIMIT-MOGGED. Wait a minute.",
-        }),
-        {
-          status: 429,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        JSON.stringify({ error: "Slow down. You're BURST-LIMIT-MOGGED. Wait a minute." }),
+        { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
-    // DAILY RATE LIMIT: max 15 requests per 24hrs
-    const twentyFourHoursAgo = new Date(
-      Date.now() - 24 * 60 * 60 * 1000
-    ).toISOString();
+    // DAILY RATE LIMIT: max 15 per 24hrs
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { count, error: countError } = await supabase
       .from("usage_log")
       .select("*", { count: "exact", head: true })
       .eq("user_hash", userHash)
       .gte("created_at", twentyFourHoursAgo);
 
-    if (countError) {
-      console.error("Count error:", countError);
-    }
+    if (countError) console.error("Count error:", countError);
 
     const currentUsage = count ?? 0;
 
     if (currentUsage >= DAILY_LIMIT) {
       return new Response(
         JSON.stringify({
-          error:
-            "Daily limit reached. You've been RATE-LIMIT-MOGGED. Come back in 24hrs.",
+          error: "Daily limit reached. You've been RATE-LIMIT-MOGGED. Come back in 24hrs.",
           remaining: 0,
         }),
-        {
-          status: 429,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        { status: 429, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
-    // Call Claude API
     const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
     if (!anthropicKey) {
       return new Response(
         JSON.stringify({ error: "API key not configured" }),
-        {
-          status: 500,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
-    const systemPrompt =
-      mode === "encode" ? SYSTEM_PROMPT_ENCODE : SYSTEM_PROMPT_DECODE;
+    const systemPrompt = mode === "encode" ? SYSTEM_PROMPT_ENCODE : SYSTEM_PROMPT_DECODE;
 
-    const claudeResponse = await fetch(
-      "https://api.anthropic.com/v1/messages",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": anthropicKey,
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
-          max_tokens: 500,
-          system: systemPrompt,
-          messages: [{ role: "user", content: text }],
-        }),
-      }
-    );
+    const claudeResponse = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": anthropicKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 500,
+        system: systemPrompt,
+        messages: [{ role: "user", content: text }],
+      }),
+    });
 
     if (!claudeResponse.ok) {
       const errText = await claudeResponse.text();
       console.error("Claude API error:", errText);
       return new Response(
         JSON.stringify({ error: "Translation engine failed. COPE." }),
-        {
-          status: 500,
-          headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-        }
+        { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
 
     const claudeData = await claudeResponse.json();
-    const translation =
-      claudeData.content?.[0]?.text || "Translation failed";
+    const translation = claudeData.content?.[0]?.text || "Translation failed";
 
-    // Log usage AFTER successful translation
-    await supabase.from("usage_log").insert({
-      user_hash: userHash,
-      mode: mode,
-    });
+    await supabase.from("usage_log").insert({ user_hash: userHash, mode: mode });
 
     const remaining = DAILY_LIMIT - currentUsage - 1;
 
     return new Response(
-      JSON.stringify({
-        translation,
-        remaining,
-        mode,
-      }),
-      {
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-      }
+      JSON.stringify({ translation, remaining, mode }),
+      { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   } catch (err) {
     console.error("Error:", err);
     return new Response(
-      JSON.stringify({
-        error: "Something went wrong. You've been ERROR-MOGGED.",
-      }),
-      {
-        status: 500,
-        headers: { ...CORS_HEADERS, "Content-Type": "application/json" },
-      }
+      JSON.stringify({ error: "Something went wrong. You've been ERROR-MOGGED." }),
+      { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
     );
   }
 });
