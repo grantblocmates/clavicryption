@@ -67,7 +67,7 @@ function App() {
   const [error, setError] = useState('')
   const [remaining, setRemaining] = useState(null)
   const [copied, setCopied] = useState(false)
-  const [showExamples, setShowExamples] = useState(false)
+  const [showExamples, setShowExamples] = useState(true)
   const textareaRef = useRef(null)
 
   const examples = mode === 'encode' ? ENCODE_EXAMPLES : DECODE_EXAMPLES
@@ -78,7 +78,7 @@ function App() {
     setInput('')
     setOutput('')
     setError('')
-    setShowExamples(false)
+    setShowExamples(true)
   }, [mode])
 
   const handleTranslate = useCallback(async () => {

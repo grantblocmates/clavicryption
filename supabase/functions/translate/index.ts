@@ -271,9 +271,16 @@ Deno.serve(async (req: Request) => {
 
     if (!claudeResponse.ok) {
       const errText = await claudeResponse.text();
-      console.error("Claude API error:", errText);
+      console.error("Claude API error:", claudeResponse.status, errText);
+      let detail = "";
+      try {
+        const errJson = JSON.parse(errText);
+        detail = errJson.error?.message || errText;
+      } catch {
+        detail = errText;
+      }
       return new Response(
-        JSON.stringify({ error: `Translation engine failed. COPE. (${claudeResponse.status})` }),
+        JSON.stringify({ error: `Translation engine failed. COPE. (${claudeResponse.status}: ${detail})` }),
         { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
       );
     }
